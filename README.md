@@ -60,6 +60,23 @@ tls {
 }
 ```
 
+#### Custom API endpoint (`api_url`)
+
+Point the module at a Cloudflare-API-compatible proxy instead of `api.cloudflare.com`,
+e.g. a Worker that only allows `_acme-challenge` TXT records for specific names.
+When `api_url` is set the token is sent to the proxy as-is and its Cloudflare format is not checked.
+
+```Caddyfile
+tls {
+	dns cloudflare {
+		api_token {env.ACME_PROXY_TOKEN}
+		api_url   https://acme-dns-proxy.xxx.workers.dev/client/v4
+	}
+}
+```
+
+Build: `xcaddy build --with github.com/sciuridae0603/cloudflare@main`
+
 You can replace the `{env.CF_*}` placeholders with the actual auth token if you prefer to put it directly in your config instead of an environment variable, however it is less secure.
 
 

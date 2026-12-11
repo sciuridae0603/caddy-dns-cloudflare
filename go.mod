@@ -1,4 +1,4 @@
-module github.com/caddy-dns/cloudflare
+module github.com/sciuridae0603/cloudflare
 
 go 1.23.0
 
@@ -6,7 +6,7 @@ toolchain go1.24.2
 
 require (
 	github.com/caddyserver/caddy/v2 v2.7.5
-	github.com/libdns/cloudflare v0.2.2
+	github.com/sciuridae0603/libdns-cloudflare v0.3.0
 )
 
 require (

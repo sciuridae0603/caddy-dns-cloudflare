@@ -7,7 +7,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
-	"github.com/libdns/cloudflare"
+	cloudflare "github.com/sciuridae0603/libdns-cloudflare"
 )
 
 func TestSingleArg(t *testing.T) {
@@ -211,5 +211,50 @@ func TestValidToken(t *testing.T) {
 			goodToken,
 			err,
 		)
+	}
+}
+
+func TestAPIURL(t *testing.T) {
+	dispenser := caddyfile.NewTestDispenser(`cloudflare {
+		api_token {env.TEST_PROXY_TOKEN}
+		api_url   {env.TEST_PROXY_URL}
+	}`)
+	p := Provider{&cloudflare.Provider{}}
+	if err := p.UnmarshalCaddyfile(dispenser); err != nil {
+		t.Fatalf("UnmarshalCaddyfile: %v", err)
+	}
+	if p.Provider.BaseURL != "{env.TEST_PROXY_URL}" {
+		t.Fatalf("BaseURL = %q", p.Provider.BaseURL)
+	}
+
+	// Placeholders are expanded and the Cloudflare token format check is skipped.
+	t.Setenv("TEST_PROXY_TOKEN", "short")
+	t.Setenv("TEST_PROXY_URL", "https://proxy.example.workers.dev/client/v4")
+	if err := p.Provision(caddy.Context{}); err != nil {
+		t.Fatalf("Provision: %v", err)
+	}
+	if p.Provider.BaseURL != "https://proxy.example.workers.dev/client/v4" || p.Provider.APIToken != "short" {
+		t.Fatalf("not expanded: %+v", p.Provider)
+	}
+}
+
+func TestAPIURLMissingArg(t *testing.T) {
+	p := Provider{&cloudflare.Provider{}}
+	if err := p.UnmarshalCaddyfile(caddyfile.NewTestDispenser("cloudflare {\n api_token x\n api_url\n}")); err == nil {
+		t.Fatal("expected error for api_url without argument")
+	}
+}
+
+func TestAPIURLScheme(t *testing.T) {
+	for _, u := range []string{"proxy.example.com", "ftp://proxy.example.com"} {
+		p := Provider{&cloudflare.Provider{APIToken: "short", BaseURL: u}}
+		if err := p.Provision(caddy.Context{}); err == nil {
+			t.Errorf("%q: expected scheme error", u)
+		}
+	}
+	// Without api_url the Cloudflare token format is still enforced.
+	p := Provider{&cloudflare.Provider{APIToken: "short"}}
+	if err := p.Provision(caddy.Context{}); err == nil {
+		t.Error("expected token format error without api_url")
 	}
 }

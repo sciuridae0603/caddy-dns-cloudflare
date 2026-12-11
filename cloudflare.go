@@ -17,10 +17,11 @@ package cloudflare
 import (
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/caddyserver/caddy/v2"
 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
-	"github.com/libdns/cloudflare"
+	cloudflare "github.com/sciuridae0603/libdns-cloudflare"
 )
 
 // legacyCloudflareTokenRegexp matches classic API tokens: 35–50 alphanumeric, dash, or underscore.
@@ -47,8 +48,21 @@ func (Provider) CaddyModule() caddy.ModuleInfo {
 // Before using the provider config, resolve placeholders in the API token(s).
 // Implements caddy.Provisioner.
 func (p *Provider) Provision(ctx caddy.Context) error {
-	p.Provider.APIToken = caddy.NewReplacer().ReplaceAll(p.Provider.APIToken, "")
-	p.Provider.ZoneToken = caddy.NewReplacer().ReplaceAll(p.Provider.ZoneToken, "")
+	repl := caddy.NewReplacer()
+	p.Provider.APIToken = repl.ReplaceAll(p.Provider.APIToken, "")
+	p.Provider.ZoneToken = repl.ReplaceAll(p.Provider.ZoneToken, "")
+	p.Provider.BaseURL = repl.ReplaceAll(p.Provider.BaseURL, "")
+	if p.Provider.BaseURL != "" {
+		// Custom endpoint (e.g. a restricting proxy): its tokens need not
+		// look like Cloudflare tokens, so skip the format check.
+		if !strings.HasPrefix(p.Provider.BaseURL, "http://") && !strings.HasPrefix(p.Provider.BaseURL, "https://") {
+			return fmt.Errorf("api_url %q must start with http:// or https://", p.Provider.BaseURL)
+		}
+		if p.Provider.APIToken == "" {
+			return fmt.Errorf("missing API token")
+		}
+		return nil
+	}
 	if !validCloudflareToken(p.Provider.APIToken) {
 		return fmt.Errorf("API token '%s' appears invalid; ensure it's correctly entered and not wrapped in braces nor quotes", p.Provider.APIToken)
 	}
@@ -67,6 +81,13 @@ func validCloudflareToken(token string) bool {
 //	cloudflare {
 //	  api_token <api_token>     // Zone DNS write access - scoped to applicable Zone(s)
 //	  zone_token <zone_token>   // Zone read access - all zones
+//	}
+//
+//	Custom API endpoint (e.g. a proxy that only exposes some records)
+//
+//	cloudflare {
+//	  api_token <proxy_token>
+//	  api_url   https://proxy.example.com/client/v4
 //	}
 //
 //	Single API Token
@@ -91,6 +112,12 @@ func (p *Provider) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
 			case "api_token":
 				if d.NextArg() {
 					p.Provider.APIToken = d.Val()
+				} else {
+					return d.ArgErr()
+				}
+			case "api_url":
+				if d.NextArg() {
+					p.Provider.BaseURL = d.Val()
 				} else {
 					return d.ArgErr()
 				}
