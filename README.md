@@ -75,7 +75,7 @@ tls {
 }
 ```
 
-Build: `xcaddy build --with github.com/sciuridae0603/cloudflare@main`
+Build: `xcaddy build --with github.com/sciuridae0603/caddy-dns-cloudflare@main`
 
 You can replace the `{env.CF_*}` placeholders with the actual auth token if you prefer to put it directly in your config instead of an environment variable, however it is less secure.
 

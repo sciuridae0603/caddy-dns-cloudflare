@@ -1,4 +1,4 @@
-module github.com/sciuridae0603/cloudflare
+module github.com/sciuridae0603/caddy-dns-cloudflare
 
 go 1.23.0
 
